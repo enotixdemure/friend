@@ -264,7 +264,7 @@
                 <a href="#timeline" class="hover:text-gold-300 transition">Хронология</a>
                 <a href="#finale" class="hover:text-gold-300 transition">Пожелание</a>
             </nav>
-            <button onclick="triggerFireworksAndModal()" class="text-xs sm:text-sm px-3.5 py-1.5 rounded-full bg-gold-400/15 hover:bg-gold-400/25 border border-gold-400/40 text-gold-300 transition cursor-pointer">
+            <button id="openingMusicBtn" type="button" onclick="toggleOpeningMusic()" aria-pressed="false" class="text-xs sm:text-sm px-3.5 py-1.5 rounded-full bg-gold-400/15 hover:bg-gold-400/25 border border-gold-400/40 text-gold-300 transition cursor-pointer">
                 Запустить звёзды ✨
             </button>
         </div>
@@ -585,7 +585,7 @@
                 <p class="text-slate-300 text-sm sm:text-base leading-relaxed mb-8">
                     От простого вопроса про слоты в электрокомпании - до утреннего флешмоба, совместных сериалов и целой вселенной локальных мемов. Дальше будет только ярче.
                 </p>
-                <button onclick="triggerFireworksAndModal()" class="btn-gold-glow px-7 py-3.5 rounded-full bg-gradient-to-r from-gold-400 to-amber-300 text-cosmos-950 font-semibold text-sm sm:text-base hover:scale-105 active:scale-95 transition cursor-pointer">
+                <button type="button" onclick="triggerFireworksAndModal()" class="btn-gold-glow px-7 py-3.5 rounded-full bg-gradient-to-r from-gold-400 to-amber-300 text-cosmos-950 font-semibold text-sm sm:text-base hover:scale-105 active:scale-95 transition cursor-pointer">
                     Загадать желание и запустить салют из звёзд ✨
                 </button>
             </div>
@@ -992,7 +992,15 @@
         const OPENING_TRACK_VOLUME = 0.10; // 10%
         const openingAudio = document.getElementById('openingAudio');
         let openingFadeTimer = null;
-        let openingStarted = false;
+
+        function setOpeningButtonState(playing) {
+            const btn = document.getElementById('openingMusicBtn');
+            if (!btn) return;
+            btn.setAttribute('aria-pressed', String(playing));
+            btn.textContent = playing ? 'Звёзды звучат 🎵' : 'Запустить звёзды ✨';
+            btn.classList.toggle('bg-gold-400/30', playing);
+            btn.classList.toggle('border-gold-300', playing);
+        }
 
         function fadeInTrack(audioEl, maxVolume, durationMs = 2000) {
             if (openingFadeTimer) clearInterval(openingFadeTimer);
@@ -1008,6 +1016,26 @@
                     openingFadeTimer = null;
                 }
             }, stepTime);
+        }
+
+        function toggleOpeningMusic() {
+            if (!openingAudio.paused) {
+                if (openingFadeTimer) {
+                    clearInterval(openingFadeTimer);
+                    openingFadeTimer = null;
+                }
+                openingAudio.pause();
+                setOpeningButtonState(false);
+                return;
+            }
+
+            openingAudio.play().then(() => {
+                fadeInTrack(openingAudio, OPENING_TRACK_VOLUME, 2000);
+                setOpeningButtonState(true);
+            }).catch((err) => {
+                console.error('Ошибка воспроизведения opening-track.mp3:', err);
+                setOpeningButtonState(false);
+            });
         }
 
         function startOpeningTrack() {
@@ -1037,7 +1065,7 @@
         let fallbackAudioCtx = null;
         let fallbackMelodyTimer = null;
         let isPlaying = false;
-        let targetVolume = 1.0; // 100%
+        let targetVolume = 0.8; // 100%
 
         function updatePlayPauseIcons(playing) {
             isPlaying = playing;
@@ -1226,9 +1254,6 @@
         }
 
         function triggerFireworksAndModal() {
-            // Убеждаемся, что фоновый трек играет на 10%
-            startOpeningTrack();
-
             for (let i = 0; i < 6; i++) {
                 setTimeout(() => {
                     spawnFirework(
@@ -1238,17 +1263,24 @@
                 }, i * 260);
             }
 
-            // Запускаем MP3 с фразами «Маленького принца» на 100% только после кнопки
-            playPrinceAudioOrFallback();
+            try {
+                if (typeof playPrinceAudioOrFallback === 'function') {
+                    playPrinceAudioOrFallback();
+                }
+            } catch (err) {
+                console.error('Ошибка запуска little-prince:', err);
+            }
 
             const modal = document.getElementById('wishModal');
             const inner = document.getElementById('wishModalInner');
+            if (!modal || !inner) return;
+
             modal.classList.remove('hidden');
             modal.classList.add('flex');
-            setTimeout(() => {
+            requestAnimationFrame(() => {
                 inner.classList.remove('scale-95', 'opacity-0');
                 inner.classList.add('scale-100', 'opacity-100');
-            }, 30);
+            });
         }
 
         function closeWishModal() {
@@ -1411,8 +1443,6 @@
             renderTimeline('all');
             initScrollReveal();
             animateCanvas();
-            startOpeningTrack();
-            bindFirstInteractionForOpeningTrack();
         };
     </script>
 </body>
